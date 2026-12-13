@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Quest Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+  <div class="brand"><span class="mark" aria-hidden="true">✦</span> Game Quest Tracker</div>
+  <div class="row actions">
+    <span id="identity"></span>
+    <button id="login">Log in</button>
+    <button id="signup" class="primary">Sign up</button>
+    <button id="logout" hidden>Log out</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <section aria-labelledby="board-title">
+    <div class="row heading">
+      <h1 id="board-title">Quest board</h1>
+      <div class="row actions">
+        <button id="new-quest" class="primary" hidden>+ New quest</button>
+        <select id="filter" aria-label="Filter quests by difficulty">
+          <option value="">All difficulties</option>
+          <option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option>
+        </select>
+      </div>
+    </div>
+    <div id="board" class="grid"></div>
+    <div id="notice" role="status" hidden></div>
+  </section>
+  <section class="history" aria-labelledby="history-title">
+    <div class="row heading">
+      <h2 id="history-title">My attempts</h2>
+      <button id="refresh" hidden>Refresh</button>
+    </div>
+    <div id="history"></div>
+  </section>
+</main>
+<template id="quest-card">
+  <article>
+    <div class="card-body">
+      <div class="row"><h3></h3><span class="difficulty"></span></div>
+      <p class="meta">Pass <strong class="pass"></strong> <span class="gold">◆ <span class="points"></span> pts</span></p>
+      <div class="row actions">
+        <button class="primary record">+ Add attempt</button>
+        <button class="view">Attempts</button>
+      </div>
+      <div class="admin row actions" hidden><button class="edit">Edit quest</button><button class="delete danger">Delete</button></div>
+    </div>
+  </article>
+</template>
+<dialog id="editor" aria-labelledby="dialog-title">
+  <div class="row"><h2 id="dialog-title"></h2><button id="close" aria-label="Close">×</button></div>
+  <p id="hint"></p>
+  <form id="auth-form" hidden>
+    <label>Username<input name="username" required maxlength="255" autocomplete="username"></label>
+    <label>Password<input name="password" required type="password" maxlength="72" autocomplete="current-password"></label>
+    <button class="primary"></button>
+  </form>
+  <form id="attempt-form" hidden>
+    <label>Score (0–100)<input name="score" required type="number" min="0" max="100"></label>
+    <label class="check"><input name="completed" type="checkbox"> Mark as completed</label>
+    <button class="primary">Save attempt</button>
+  </form>
+  <form id="quest-form" hidden>
+    <label>Quest title<input name="title" required maxlength="255"></label>
+    <label>Difficulty<select name="difficulty"><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></label>
+    <label>Passing score<input name="passingScore" type="number" required min="1" max="100"></label>
+    <label>Reward points<input name="rewardPoints" type="number" required min="0" max="2147483647"></label>
+    <button class="primary">Save quest</button>
+  </form>
+  <div id="quest-history" hidden></div>
+  <form id="confirm-form" hidden><button class="danger">Confirm deletion</button></form>
+  <p id="error" role="alert" hidden></p>
+</dialog>
+</body>
+</html>

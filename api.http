@@ -1,0 +1,736 @@
+# IntelliJ HTTP Client. Run in order after reset.sql. Only demo credentials are used.
+@base = http://localhost:8080/api
+
+### A1 | 201 | Register a player
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{"username":"demo_{{$uuid}}","password":"practice1234"}
+
+> {%
+    client.test("A1 201 - Register a player", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+    });
+%}
+
+### A2 | 200 | Log in as mina
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"username":"mina","password":"mina1234"}
+
+> {%
+    client.test("A2 200 - Log in as mina", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.global.set("mina", String(response.body.token));
+    });
+%}
+
+### A2 | 200 | Log in as omar
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"username":"omar","password":"omar1234"}
+
+> {%
+    client.test("A2 200 - Log in as omar", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.global.set("omar", String(response.body.token));
+    });
+%}
+
+### A2 | 200 | Log in as admin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"username":"admin","password":"admin1234"}
+
+> {%
+    client.test("A2 200 - Log in as admin", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+        client.global.set("admin", String(response.body.token));
+    });
+%}
+
+### P2 | 200 | List all quests
+GET {{base}}/quests
+
+> {%
+    client.test("P2 200 - List all quests", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### P2 | 200 | Filter by difficulty
+GET {{base}}/quests?difficulty=EASY
+
+> {%
+    client.test("P2 200 - Filter by difficulty", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### P3 | 200 | Read First Steps
+GET {{base}}/quests/1
+
+> {%
+    client.test("P3 200 - Read First Steps", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### P1 | 201 | Publish an empty quest
+POST {{base}}/quests
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P1 201 - Publish an empty quest", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.headers.valueOf("Location") === "/api/quests/" + response.body.id, "Check Location");
+        client.global.set("questId", String(response.body.id));
+    });
+%}
+
+### P4 | 200 | Change the new quest
+PUT {{base}}/quests/{{questId}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"title":"Crystal Summit","difficulty":"MEDIUM","passingScore":85,"rewardPoints":120}
+
+> {%
+    client.test("P4 200 - Change the new quest", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### P5 | 204 | Remove the empty quest
+DELETE {{base}}/quests/{{questId}}
+Authorization: Bearer {{admin}}
+
+> {%
+    client.test("P5 204 - Remove the empty quest", function () {
+        client.assert(response.status === 204, "Expected HTTP 204");
+    });
+%}
+
+### C1 | 201 | Record an incomplete attempt
+POST {{base}}/quests/1/attempts
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":50,"completed":false}
+
+> {%
+    client.test("C1 201 - Record an incomplete attempt", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+        client.assert(response.headers.valueOf("Location") === "/api/attempts/" + response.body.id, "Check Location");
+        client.global.set("attemptId", String(response.body.id));
+    });
+%}
+
+### C2 | 200 | Public attempt history
+GET {{base}}/quests/1/attempts
+
+> {%
+    client.test("C2 200 - Public attempt history", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C3 | 200 | Only my attempts
+GET {{base}}/attempts/mine
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("C3 200 - Only my attempts", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C4 | 200 | Read as owner
+GET {{base}}/attempts/{{attemptId}}
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("C4 200 - Read as owner", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C4 | 200 | Read as administrator
+GET {{base}}/attempts/{{attemptId}}
+Authorization: Bearer {{admin}}
+
+> {%
+    client.test("C4 200 - Read as administrator", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C5 | 200 | Update my score
+PUT {{base}}/attempts/{{attemptId}}
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":55,"completed":false}
+
+> {%
+    client.test("C5 200 - Update my score", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C6 | 204 | Remove my temporary attempt
+DELETE {{base}}/attempts/{{attemptId}}
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("C6 204 - Remove my temporary attempt", function () {
+        client.assert(response.status === 204, "Expected HTTP 204");
+    });
+%}
+
+### C5 | 200 | Exclude current completion from rule A
+PUT {{base}}/attempts/1
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":90,"completed":true}
+
+> {%
+    client.test("C5 200 - Exclude current completion from rule A", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C5 | 200 | Restore the original score
+PUT {{base}}/attempts/1
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":85,"completed":true}
+
+> {%
+    client.test("C5 200 - Restore the original score", function () {
+        client.assert(response.status === 200, "Expected HTTP 200");
+    });
+%}
+
+### C1 | 409 | Rule A - duplicate completion
+POST {{base}}/quests/1/attempts
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":95,"completed":true}
+
+> {%
+    client.test("C1 409 - Rule A - duplicate completion", function () {
+        client.assert(response.status === 409, "Expected HTTP 409");
+        client.assert(response.body.status === 409 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "a completed attempt already exists for quest 1", "Unexpected message");
+    });
+%}
+
+### C5 | 409 | Rule A - second completion on edit
+PUT {{base}}/attempts/2
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":95,"completed":true}
+
+> {%
+    client.test("C5 409 - Rule A - second completion on edit", function () {
+        client.assert(response.status === 409, "Expected HTTP 409");
+        client.assert(response.body.status === 409 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "a completed attempt already exists for quest 1", "Unexpected message");
+    });
+%}
+
+### C1 | 400 | Rule B - below the threshold
+POST {{base}}/quests/1/attempts
+Authorization: Bearer {{omar}}
+Content-Type: application/json
+
+{"score":40,"completed":true}
+
+> {%
+    client.test("C1 400 - Rule B - below the threshold", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "completed requires score at least the quest passingScore", "Unexpected message");
+    });
+%}
+
+### C5 | 400 | Rule B - score too low on edit
+PUT {{base}}/attempts/5
+Authorization: Bearer {{omar}}
+Content-Type: application/json
+
+{"score":59,"completed":true}
+
+> {%
+    client.test("C5 400 - Rule B - score too low on edit", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "completed requires score at least the quest passingScore", "Unexpected message");
+    });
+%}
+
+### C5 | 403 | Rule C - another player
+PUT {{base}}/attempts/1
+Authorization: Bearer {{omar}}
+Content-Type: application/json
+
+{"score":90,"completed":true}
+
+> {%
+    client.test("C5 403 - Rule C - another player", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "only the owner can edit this attempt", "Unexpected message");
+    });
+%}
+
+### C5 | 403 | Rule C - even an admin cannot edit
+PUT {{base}}/attempts/1
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"score":90,"completed":true}
+
+> {%
+    client.test("C5 403 - Rule C - even an admin cannot edit", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P1 | 403 | Rule D - player cannot publish
+POST {{base}}/quests
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P1 403 - Rule D - player cannot publish", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "admin access required", "Unexpected message");
+    });
+%}
+
+### P5 | 409 | Quest has attempts
+DELETE {{base}}/quests/1
+Authorization: Bearer {{admin}}
+
+> {%
+    client.test("P5 409 - Quest has attempts", function () {
+        client.assert(response.status === 409, "Expected HTTP 409");
+        client.assert(response.body.status === 409 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+        client.assert(response.body.message === "quest has attempts", "Unexpected message");
+    });
+%}
+
+### C3 | 401 | Missing token
+GET {{base}}/attempts/mine
+
+> {%
+    client.test("C3 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C1 | 400 | Validation - score out of range
+POST {{base}}/quests/1/attempts
+Authorization: Bearer {{omar}}
+Content-Type: application/json
+
+{"score":101,"completed":false}
+
+> {%
+    client.test("C1 400 - Validation - score out of range", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### A1 | 400 | Blank username
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{"username":" ","password":"abc1234"}
+
+> {%
+    client.test("A1 400 - Blank username", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### A1 | 409 | Existing username
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{"username":"mina","password":"mina1234"}
+
+> {%
+    client.test("A1 409 - Existing username", function () {
+        client.assert(response.status === 409, "Expected HTTP 409");
+        client.assert(response.body.status === 409 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### A2 | 400 | Missing password
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"username":"mina"}
+
+> {%
+    client.test("A2 400 - Missing password", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### A2 | 401 | Wrong password
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"username":"mina","password":"wrong"}
+
+> {%
+    client.test("A2 401 - Wrong password", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P2 | 400 | Invalid difficulty
+GET {{base}}/quests?difficulty=VERY_HARD
+
+> {%
+    client.test("P2 400 - Invalid difficulty", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P3 | 404 | Quest missing
+GET {{base}}/quests/999999
+
+> {%
+    client.test("P3 404 - Quest missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P3 | 400 | Invalid id
+GET {{base}}/quests/abc
+
+> {%
+    client.test("P3 400 - Invalid id", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P1 | 401 | Missing token
+POST {{base}}/quests
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P1 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P1 | 400 | Invalid passing score
+POST {{base}}/quests
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":0,"rewardPoints":120}
+
+> {%
+    client.test("P1 400 - Invalid passing score", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P4 | 401 | Missing token
+PUT {{base}}/quests/1
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P4 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P4 | 400 | Invalid passing score
+PUT {{base}}/quests/1
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":0,"rewardPoints":120}
+
+> {%
+    client.test("P4 400 - Invalid passing score", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P4 | 403 | Rule D - admin required
+PUT {{base}}/quests/1
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P4 403 - Rule D - admin required", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P4 | 404 | Quest missing
+PUT {{base}}/quests/999999
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"title":"Crystal Pass","difficulty":"MEDIUM","passingScore":70,"rewardPoints":120}
+
+> {%
+    client.test("P4 404 - Quest missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P5 | 401 | Missing token
+DELETE {{base}}/quests/1
+
+> {%
+    client.test("P5 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P5 | 403 | Rule D - admin required
+DELETE {{base}}/quests/1
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("P5 403 - Rule D - admin required", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### P5 | 404 | Quest missing
+DELETE {{base}}/quests/999999
+Authorization: Bearer {{admin}}
+
+> {%
+    client.test("P5 404 - Quest missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C1 | 401 | Missing token
+POST {{base}}/quests/1/attempts
+Content-Type: application/json
+
+{"score":20,"completed":false}
+
+> {%
+    client.test("C1 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C1 | 404 | Quest missing
+POST {{base}}/quests/999999/attempts
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":20,"completed":false}
+
+> {%
+    client.test("C1 404 - Quest missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C1 | 400 | Unexpected owner field
+POST {{base}}/quests/1/attempts
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":20,"completed":false,"ownerId":3}
+
+> {%
+    client.test("C1 400 - Unexpected owner field", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C2 | 404 | Quest missing
+GET {{base}}/quests/999999/attempts
+
+> {%
+    client.test("C2 404 - Quest missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C4 | 401 | Missing token
+GET {{base}}/attempts/1
+
+> {%
+    client.test("C4 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C4 | 404 | Attempt missing
+GET {{base}}/attempts/999999
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("C4 404 - Attempt missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C4 | 403 | Another player's attempt
+GET {{base}}/attempts/1
+Authorization: Bearer {{omar}}
+
+> {%
+    client.test("C4 403 - Another player's attempt", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C5 | 401 | Missing token
+PUT {{base}}/attempts/1
+Content-Type: application/json
+
+{"score":50,"completed":false}
+
+> {%
+    client.test("C5 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C5 | 404 | Attempt missing
+PUT {{base}}/attempts/999999
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":50,"completed":false}
+
+> {%
+    client.test("C5 404 - Attempt missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C5 | 400 | Validation - missing completed
+PUT {{base}}/attempts/1
+Authorization: Bearer {{mina}}
+Content-Type: application/json
+
+{"score":80}
+
+> {%
+    client.test("C5 400 - Validation - missing completed", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C6 | 401 | Missing token
+DELETE {{base}}/attempts/1
+
+> {%
+    client.test("C6 401 - Missing token", function () {
+        client.assert(response.status === 401, "Expected HTTP 401");
+        client.assert(response.body.status === 401 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C6 | 404 | Attempt missing
+DELETE {{base}}/attempts/999999
+Authorization: Bearer {{mina}}
+
+> {%
+    client.test("C6 404 - Attempt missing", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### C6 | 403 | Another player's attempt
+DELETE {{base}}/attempts/1
+Authorization: Bearer {{omar}}
+
+> {%
+    client.test("C6 403 - Another player's attempt", function () {
+        client.assert(response.status === 403, "Expected HTTP 403");
+        client.assert(response.body.status === 403 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### A2 | 400 | Broken JSON
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+
+> {%
+    client.test("A2 400 - Broken JSON", function () {
+        client.assert(response.status === 400, "Expected HTTP 400");
+        client.assert(response.body.status === 400 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}
+
+### R4 | 404 | Unknown route
+GET {{base}}/missing
+
+> {%
+    client.test("R4 404 - Unknown route", function () {
+        client.assert(response.status === 404, "Expected HTTP 404");
+        client.assert(response.body.status === 404 && Boolean(response.body.error && response.body.path && response.body.message), "Expected ApiError");
+    });
+%}

@@ -8,8 +8,10 @@ import jakarta.validation.constraints.Size;
 public final class AuthDtos {
     private AuthDtos() {}
 
-    public record Credentials(@NotBlank @Size(max = 255) String username,
-                              @NotBlank @Size(max = 72) String password) {}
+    public record Credentials(@NotBlank(message = "username is required")
+                              @Size(max = 255, message = "username must be at most 255 characters") String username,
+                              @NotBlank(message = "password is required")
+                              @Size(max = 72, message = "password must be at most 72 characters") String password) {}
 
     public record Account(Long id, String username, Role role) {
         public static Account from(AppUser user) {
@@ -17,5 +19,5 @@ public final class AuthDtos {
         }
     }
 
-    public record Token(String token) {}
+    public record Token(String token, Account account) {}
 }

@@ -6,10 +6,9 @@ import com.example.gamequest.repository.*;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.example.gamequest.error.*;
 
 import java.util.List;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -49,13 +48,13 @@ public class QuestService {
     public void delete(Long id) {
         var quest = quests.findForUpdate(id).orElseThrow(QuestService::missingQuest);
         if (attempts.countByParentId(id) > 0) {
-            throw new ResponseStatusException(CONFLICT, "quest has attempts");
+            throw new ConflictException("quest has attempts");
         }
         quests.delete(quest);
     }
 
-    static ResponseStatusException missingQuest() {
-        return new ResponseStatusException(NOT_FOUND, "quest not found");
+    static NotFoundException missingQuest() {
+        return new NotFoundException("quest not found");
     }
 
     private void apply(Quest quest, QuestRequest request) {

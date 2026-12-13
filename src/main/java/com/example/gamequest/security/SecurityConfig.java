@@ -51,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/quests/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/quests/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/quests/{id}/attempts").authenticated()
-                        .requestMatchers("/api/attempts/{id}").authenticated()
+                        .requestMatchers("/api/attempts/mine", "/api/attempts/{id}").authenticated()
                         .anyRequest().permitAll())
                 .addFilterBefore(new JwtFilter(tokens, users, unauthorized), UsernamePasswordAuthenticationFilter.class)
                 .build();

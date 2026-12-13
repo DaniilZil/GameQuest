@@ -38,6 +38,30 @@ class ApiControllerTests {
     }
 
     @Test
+    void swaggerDescribesExactlyTheThirteenOperations() throws Exception {
+        String document = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var codes = new java.util.ArrayList<String>();
+        for (var path : json.readTree(document).get("paths")) {
+            for (var operation : path) {
+                codes.add(operation.get("summary").asString().split(" ")[0]);
+            }
+        }
+        assertThat(codes).containsExactlyInAnyOrder("A1", "A2", "P1", "P2", "P3", "P4", "P5",
+                "C1", "C2", "C3", "C4", "C5", "C6");
+    }
+
+    @Test
+    void attemptRejectsInjectedOwnerAndKeepsTheAuthenticatedIdentity() throws Exception {
+        String token = login("omar");
+        expectError(post(Q1_ATTEMPTS).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ownerId\":2,\"score\":40,\"completed\":false}"), 400, Q1_ATTEMPTS, "invalid request body");
+        mvc.perform(get(ATTEMPTS + "/mine").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].ownerUsername").value("omar"));
+    }
+
+    @Test
     void signupCreatesAUserWhoCanLogInAndCannotSignUpTwice() throws Exception {
         String body = credentials("stage4-player", "test-password");
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -171,9 +195,11 @@ class ApiControllerTests {
     void invalidScoreAndMissingCompletedReturn400() throws Exception {
         String token = login("omar");
         expectError(post(Q1_ATTEMPTS).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content(attempt(101, false)), 400, Q1_ATTEMPTS, null);
+                .content(attempt(101, false)), 400, Q1_ATTEMPTS, "request has invalid fields")
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("score"));
         expectError(post(Q1_ATTEMPTS).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"score\":50}"), 400, Q1_ATTEMPTS, null);
+                .content("{\"score\":50}"), 400, Q1_ATTEMPTS, "request has invalid fields")
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("completed"));
     }
 
     @Test
@@ -193,6 +219,8 @@ class ApiControllerTests {
         String response = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(credentials(username, password)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.account.username").value(username))
+                .andExpect(jsonPath("$.account.passwordHash").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + json.readTree(response).get("token").asString();
     }
@@ -205,13 +233,15 @@ class ApiControllerTests {
         return "{\"score\":%d,\"completed\":%s}".formatted(score, completed);
     }
 
-    private void expectError(RequestBuilder request, int statusCode, String path, String expectedMessage)
+    private ResultActions expectError(RequestBuilder request, int statusCode, String path, String expectedMessage)
             throws Exception {
         var result = mvc.perform(request).andExpect(status().is(statusCode))
                 .andExpect(jsonPath("$.status").value(statusCode)).andExpect(jsonPath("$.error").isNotEmpty())
-                .andExpect(jsonPath("$.path").value(path)).andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.path").value(path)).andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors").isArray());
         if (expectedMessage != null) {
             result.andExpect(jsonPath("$.message").value(expectedMessage));
         }
+        return result;
     }
 }

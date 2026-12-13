@@ -7,12 +7,11 @@ import com.example.gamequest.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.example.gamequest.error.*;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -61,7 +60,7 @@ public class AttemptService {
     public AttemptResponse update(Long id, Account actor, AttemptRequest request) {
         var attempt = findForChange(id);
         if (!attempt.getOwner().getId().equals(actor.id())) {
-            throw new ResponseStatusException(FORBIDDEN, "only the owner can edit this attempt");
+            throw new ForbiddenException("only the owner can edit this attempt");
         }
         validateCompletion(attempt.getParent(), actor.id(), id, request);
         attempt.setScore(request.score());
@@ -81,13 +80,13 @@ public class AttemptService {
             return;
         }
         if (request.score() < quest.getPassingScore()) {
-            throw new ResponseStatusException(BAD_REQUEST, "completed requires score at least the quest passingScore");
+            throw new BadRequestException("completed requires score at least the quest passingScore");
         }
         boolean duplicate = currentId == null
                 ? attempts.existsByParentIdAndOwnerIdAndCompletedTrue(quest.getId(), ownerId)
                 : attempts.existsByParentIdAndOwnerIdAndCompletedTrueAndIdNot(quest.getId(), ownerId, currentId);
         if (duplicate) {
-            throw new ResponseStatusException(CONFLICT, "a completed attempt already exists for quest " + quest.getId());
+            throw new ConflictException("a completed attempt already exists for quest " + quest.getId());
         }
     }
 
@@ -102,13 +101,13 @@ public class AttemptService {
         return attempts.findById(id).orElseThrow(AttemptService::missingAttempt);
     }
 
-    private static ResponseStatusException missingAttempt() {
-        return new ResponseStatusException(NOT_FOUND, "attempt not found");
+    private static NotFoundException missingAttempt() {
+        return new NotFoundException("attempt not found");
     }
 
     private void requireOwnerOrAdmin(QuestAttempt attempt, Account actor) {
         if (!attempt.getOwner().getId().equals(actor.id()) && actor.role() != Role.ADMIN) {
-            throw new ResponseStatusException(FORBIDDEN, "owner or admin access required");
+            throw new ForbiddenException("owner or admin access required");
         }
     }
 }

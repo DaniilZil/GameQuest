@@ -8,10 +8,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.example.gamequest.error.*;
 
 import java.nio.charset.StandardCharsets;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class AuthService {
@@ -30,7 +29,7 @@ public class AuthService {
         checkPasswordLength(request.password());
         String username = request.username().strip();
         if (users.existsByUsername(username)) {
-            throw new ResponseStatusException(CONFLICT, "username already exists");
+            throw new ConflictException("username already exists");
         }
         var user = new AppUser();
         user.setUsername(username);
@@ -39,7 +38,7 @@ public class AuthService {
         try {
             return Account.from(users.saveAndFlush(user));
         } catch (DataIntegrityViolationException duplicate) {
-            throw new ResponseStatusException(CONFLICT, "username already exists", duplicate);
+            throw new ConflictException("username already exists");
         }
     }
 
@@ -47,13 +46,13 @@ public class AuthService {
         checkPasswordLength(request.password());
         var user = users.findByUsername(request.username().strip())
                 .filter(u -> passwords.matches(request.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "invalid username or password"));
-        return new Token(tokens.issue(user.getId()));
+                .orElseThrow(() -> new UnauthorizedException("invalid username or password"));
+        return new Token(tokens.issue(user.getId()), Account.from(user));
     }
 
     private void checkPasswordLength(String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(BAD_REQUEST, "password must be at most 72 bytes");
+            throw new BadRequestException("password must be at most 72 bytes");
         }
     }
 }

@@ -18,11 +18,21 @@ repositories {
     mavenCentral()
 }
 
+// Keep the Swagger UI dependencies reproducible on the lab machines.
+ext['webjars-locator-lite.version'] = '1.1.4'
+ext['commons-lang3.version'] = '3.20.0'
+ext['jackson-2-bom.version'] = '2.21.5'
+
+configurations {
+    mockitoAgent
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0'
 
     runtimeOnly 'com.mysql:mysql-connector-j'
 
@@ -32,9 +42,22 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
+    mockitoAgent('org.mockito:mockito-core') { transitive = false }
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Load Mockito at JVM startup so the test worker needs no runtime attachment.
+    jvmArgs "-javaagent:${configurations.mockitoAgent.singleFile}"
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+// Serve the same client from the executable jar and from the development server.
+tasks.named('processResources') {
+    from('client') {
+        into 'static'
+    }
 }

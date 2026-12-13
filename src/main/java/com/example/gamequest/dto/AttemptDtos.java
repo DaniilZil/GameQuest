@@ -9,8 +9,10 @@ import java.time.LocalDateTime;
 public final class AttemptDtos {
     private AttemptDtos() {}
 
-    public record AttemptRequest(@NotNull @Min(0) @Max(100) Integer score,
-                                 @NotNull Boolean completed) {}
+    public record AttemptRequest(@NotNull(message = "score is required")
+                                 @Min(value = 0, message = "score must be between 0 and 100")
+                                 @Max(value = 100, message = "score must be between 0 and 100") Integer score,
+                                 @NotNull(message = "completed is required") Boolean completed) {}
 
     public record AttemptResponse(Long id, Long questId, Long ownerId, String ownerUsername,
                                   LocalDateTime createdAt, int score, boolean completed) {
