@@ -152,4 +152,4 @@ The Attempts button shows public history for a quest. Log in as admin to publish
 
 ## 9. AI use
 
-OpenAI ChatGPT and Codex assisted with the Spring services, controllers, security configuration, SQL fixtures, tests, browser client, Swagger setup, HTTP examples, documentation and submission materials. The starting project already contained the entity and repository classes. Checks included Gradle tests against MySQL, browser interactions, the generated OpenAPI operations, and execution of the requests and response checks in api.http against the running API. The optional Docker configuration was reviewed separately and was not run in Docker.
+OpenAI ChatGPT and Codex assisted with project creation.
